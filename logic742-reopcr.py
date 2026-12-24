@@ -11,7 +11,16 @@ import streamlit as st
 import re
 import shutil
 
-st.set_page_config(page_title="Recon OSINT Tools", page_icon="icon.png", layout="centered")
+from pathlib import Path
+import streamlit as st
+
+ICON_PATH = Path(__file__).resolve().parent / "icon.png"
+
+st.set_page_config(
+    page_title="Recon OSINT Tools",
+    page_icon=str(ICON_PATH) if ICON_PATH.exists() else "🕵️",
+    layout="centered",
+)
 
 if os.path.exists("photo.jpg"):
     st.image("photo.jpg", caption="Welcome To This Web")
