@@ -25,22 +25,12 @@ def get_subfinder():
         os.chmod(bin_path, os.stat(bin_path).st_mode | stat.S_IEXEC)
     return bin_path
 
-# 1. WAF Detection
-st.subheader("Show Firewall")
-cmd_1 = st.text_input("Enter domain:", placeholder="example: web.com", key="input_1")
+st.write("Show Firewall")
+cmd_1 = st.text_input("Write command there : ", placeholder=" example: web.com", key="input_1")
 if st.button("Run", key="btn_1"):
-    target = cmd_1.strip()
-    if target:
-        with st.spinner("Checking WAF..."):
-            res = subprocess.run(
-                [sys.executable, "-m", "wafw00f", "--no-colors", target],
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            st.code(res.stdout or res.stderr)
+    oure = subprocess.getoutput(f" wafw00f --no-colors {cmd_1} ")
+    st.write(oure)
 
-# 2. Subdomain Enumeration
 st.subheader("Get Subdomains From Web")
 cmd_2 = st.text_input("Enter domain:", placeholder="example: website.com", key="input_2")
 if st.button("Run", key="btn_2"):
