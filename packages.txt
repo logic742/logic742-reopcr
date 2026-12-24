@@ -1,4 +1,4 @@
 whois
 nmap
 libimage-exiftool-perl
-
+wafw00f
