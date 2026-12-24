@@ -22,14 +22,11 @@ st.title("Recon Tools")
 def get_subfinder():
     bin_path = "/tmp/subfinder"
     if not os.path.exists(bin_path):
-        zip_url = "https://github.com"
-        headers = {"User-Agent": "Mozilla/5.0"}
-        r = requests.get(zip_url, headers=headers, timeout=30)
-        r.raise_for_status()
-        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        with zipfile.ZipFile("subfinder_2.16.0_linux_amd64.zip", "r") as z:
             z.extract("subfinder", "/tmp")
         os.chmod(bin_path, os.stat(bin_path).st_mode | stat.S_IEXEC)
     return bin_path
+
 
 
 
