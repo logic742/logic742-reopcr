@@ -1,41 +1,110 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import io
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
 import requests
 import streamlit as st
-import subprocess
-import time
-st.image("photo.jpg", caption="Welcome To This Web")
 
-st.write("Reacon Tools")
+st.set_page_config(page_title="Recon OSINT Tools", layout="centered")
 
-st.write("Show Firewall")
-cmd_1 = st.text_input("Write command there : ", placeholder=" example: web.com", key="input_1")
+if os.path.exists("photo.jpg"):
+    st.image("photo.jpg", caption="Welcome To This Web")
+
+st.title("Recon Tools")
+
+
+@st.cache_resource
+def get_subfinder():
+    bin_path = "/tmp/subfinder"
+    if not os.path.exists(bin_path):
+        api_url = "https://github.com"
+        release = requests.get(api_url, timeout=15).json()
+        asset_url = next(
+            a["browser_download_url"]
+            for a in release["assets"]
+            if "linux_amd64.zip" in a["name"]
+        )
+        r = requests.get(asset_url, timeout=30)
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            z.extract("subfinder", "/tmp")
+        os.chmod(bin_path, os.stat(bin_path).st_mode | stat.S_IEXEC)
+    return bin_path
+
+
+# 1. WAF Detection
+st.subheader("Show Firewall")
+cmd_1 = st.text_input("Enter domain:", placeholder="example: web.com", key="input_1")
 if st.button("Run", key="btn_1"):
-    oure = subprocess.getoutput(f" wafw00f --no-colors {cmd_1} ")
-    st.write(oure)
+    target = cmd_1.strip()
+    if target:
+        with st.spinner("Checking WAF..."):
+            res = subprocess.run(
+                [sys.executable, "-m", "wafw00f", "--no-colors", target],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            st.code(res.stdout or res.stderr)
 
-st.write("Get Subdomains From Web ")
-cmd_2 = st.text_input("Write command there : ", placeholder="example : website.com ", key="input_2")
+# 2. Subdomain Enumeration
+st.subheader("Get Subdomains From Web")
+cmd_2 = st.text_input("Enter domain:", placeholder="example: website.com", key="input_2")
 if st.button("Run", key="btn_2"):
-    oure = subprocess.getoutput(f"subfinder -silent -d {cmd_2} ")
-    st.write(oure)
+    target = cmd_2.strip()
+    if target:
+        with st.spinner("Scanning subdomains..."):
+            sf_bin = get_subfinder()
+            res = subprocess.run(
+                [sf_bin, "-silent", "-d", target],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            st.code(res.stdout or res.stderr or "No subdomains found.")
 
-st.write("Get Information of Web ")
-cmd_3 = st.text_input("Write command there : ", placeholder="example : website.com ", key="input_3")
+# 3. WHOIS Lookup
+st.subheader("Get Information of Web")
+cmd_3 = st.text_input("Enter domain:", placeholder="example: website.com", key="input_3")
 if st.button("Run", key="btn_3"):
-    ure = subprocess.getoutput(f"whois {cmd_3} ")
-    st.write(ure)
+    target = cmd_3.strip()
+    if target:
+        with st.spinner("Running WHOIS..."):
+            res = subprocess.run(
+                ["whois", target],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            st.code(res.stdout or res.stderr)
 
-st.write("Show EXIF Informations From Picture")
-cmd_4 = st.file_uploader("Write command there : ", type=["png", "jpg", "jpeg"], key="input_4")
+# 4. EXIF Metadata Viewer
+st.subheader("Show EXIF Information From Picture")
+cmd_4 = st.file_uploader("Upload an image:", type=["png", "jpg", "jpeg"], key="input_4")
 if cmd_4 is not None:
-    with open(cmd_4.name, "wb") as f:
-        f.write(cmd_4.getbuffer())
-    cure = subprocess.getoutput(f"exiftool {cmd_4.name} ")
-    subprocess.getoutput(f"rm -rf {cmd_4.name}")
-    st.write(cure)
+    suffix = os.path.splitext(cmd_4.name)[1]
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(cmd_4.getbuffer())
+        tmp_path = tmp.name
+    try:
+        res = subprocess.run(
+            ["exiftool", tmp_path],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        st.code(res.stdout or res.stderr)
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
+# 5. Username Checker
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-TIMEOUT = (4, 8)  # (connect, read) seconds
+TIMEOUT = (4, 8)
 
 
 def build_sites(username: str) -> dict[str, str]:
@@ -47,7 +116,7 @@ def build_sites(username: str) -> dict[str, str]:
         "Pinterest": f"https://www.pinterest.com/{username}/",
         "Vimeo": f"https://vimeo.com/{username}",
         "GitLab": f"https://gitlab.com/{username}",
-        "Telegram": f"https://t.me/@{username}",
+        "Telegram": f"https://t.me/{username}",
         "Twitch": f"https://www.twitch.tv/{username}",
         "SoundCloud": f"https://soundcloud.com/{username}",
     }
@@ -85,16 +154,17 @@ def check_site(site: str, url: str, username: str) -> str:
     return f"[By-Logic742] {site}: {username} Error ({type(last_exc).__name__})"
 
 
-st.write("Sherlock Information for User Names")
-cmd_5 = st.text_input("Write command there : ", placeholder="example : username ", key="input_5")
+st.subheader("Sherlock Information for Usernames")
+cmd_5 = st.text_input("Enter username:", placeholder="example: username", key="input_5")
 
 if st.button("Run", key="btn_5"):
     username = cmd_5.strip().lstrip("@")
     if not username:
         st.warning("Enter a username first.")
     else:
-        sites = build_sites(username)
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futures = [pool.submit(check_site, site, url, username) for site, url in sites.items()]
-            lines = [fut.result() for fut in as_completed(futures)]
-        st.code("\n".join(lines))
+        with st.spinner("Checking usernames..."):
+            sites = build_sites(username)
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                futures = [pool.submit(check_site, site, url, username) for site, url in sites.items()]
+                lines = [fut.result() for fut in as_completed(futures)]
+            st.code("\n".join(lines))
