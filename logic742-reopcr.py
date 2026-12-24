@@ -26,10 +26,28 @@ def get_subfinder():
     return bin_path
 
 st.write("Show Firewall")
-cmd_1 = st.text_input("Write command there : ", placeholder=" example: web.com", key="input_1")
+cmd_1 = st.text_input("Write command there : ", placeholder="example: web.com", key="input_1")
+
 if st.button("Run", key="btn_1"):
-    oure = subprocess.getoutput(f" wafw00f --no-colors {cmd_1} ")
-    st.write(oure)
+    target = cmd_1.strip()
+    if not re.fullmatch(r"[A-Za-z0-9.-]+(?:/[^\s]*)?", target):
+        st.error("Enter a domain or URL without shell operators.")
+    else:
+        wafw00f_bin = shutil.which("wafw00f") or "/home/adminuser/venv/bin/wafw00f"
+        try:
+            res = subprocess.run(
+                [wafw00f_bin, "--no-colors", target],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            output = (res.stdout or res.stderr or "No output returned.").strip()
+            st.code(output)
+        except FileNotFoundError:
+            st.error("wafw00f binary not found in venv or PATH.")
+        except subprocess.TimeoutExpired:
+            st.error("wafw00f timed out after 30s.")
+            
 
 st.subheader("Get Subdomains From Web")
 cmd_2 = st.text_input("Enter domain:", placeholder="example: website.com", key="input_2")
