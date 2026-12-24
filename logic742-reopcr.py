@@ -16,7 +16,7 @@ if st.button("Run", key="btn_1"):
 st.write("Get Subdomains From Web ")
 cmd_2 = st.text_input("Write command there : ", placeholder="example : website.com ", key="input_2")
 if st.button("Run", key="btn_2"):
-    oure = subprocess.getoutput(f"./subfinder -silent -d {cmd_2} ")
+    oure = subprocess.getoutput(f"subfinder -silent -d {cmd_2} ")
     st.write(oure)
 
 st.write("Get Information of Web ")
