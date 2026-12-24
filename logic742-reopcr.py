@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import io
 import os
 import stat
 import subprocess
@@ -17,8 +16,14 @@ if os.path.exists("photo.jpg"):
 
 st.title("Recon Tools")
 
-
-
+@st.cache_resource
+def get_subfinder():
+    bin_path = "/tmp/subfinder"
+    if not os.path.exists(bin_path):
+        with zipfile.ZipFile("subfinder_2.16.0_linux_amd64.zip", "r") as z:
+            z.extract("subfinder", "/tmp")
+        os.chmod(bin_path, os.stat(bin_path).st_mode | stat.S_IEXEC)
+    return bin_path
 
 # 1. WAF Detection
 st.subheader("Show Firewall")
@@ -59,7 +64,6 @@ if st.button("Run", key="btn_2"):
                 else:
                     st.warning("Scan timed out before finding subdomains. Try a smaller domain.")
 
-
 # 3. WHOIS Lookup
 st.subheader("Get Information of Web")
 cmd_3 = st.text_input("Enter domain:", placeholder="example: website.com", key="input_3")
@@ -99,7 +103,6 @@ if cmd_4 is not None:
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 TIMEOUT = (4, 8)
 
-
 def build_sites(username: str) -> dict[str, str]:
     return {
         "TikTok": f"https://www.tiktok.com/@{username}",
@@ -113,7 +116,6 @@ def build_sites(username: str) -> dict[str, str]:
         "Twitch": f"https://www.twitch.tv/{username}",
         "SoundCloud": f"https://soundcloud.com/{username}",
     }
-
 
 def check_site(site: str, url: str, username: str) -> str:
     last_exc = None
@@ -145,7 +147,6 @@ def check_site(site: str, url: str, username: str) -> str:
             time.sleep(0.5 * (attempt + 1))
 
     return f"[By-Logic742] {site}: {username} Error ({type(last_exc).__name__})"
-
 
 st.subheader("Sherlock Information for Usernames")
 cmd_5 = st.text_input("Enter username:", placeholder="example: username", key="input_5")
