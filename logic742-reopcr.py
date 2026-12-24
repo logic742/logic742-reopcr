@@ -18,16 +18,6 @@ if os.path.exists("photo.jpg"):
 st.title("Recon Tools")
 
 
-@st.cache_resource
-def get_subfinder():
-    bin_path = "/tmp/subfinder"
-    if not os.path.exists(bin_path):
-        with zipfile.ZipFile("subfinder_2.16.0_linux_amd64.zip", "r") as z:
-            z.extract("subfinder", "/tmp")
-        os.chmod(bin_path, os.stat(bin_path).st_mode | stat.S_IEXEC)
-    return bin_path
-
-
 
 
 # 1. WAF Detection
@@ -53,13 +43,22 @@ if st.button("Run", key="btn_2"):
     if target:
         with st.spinner("Scanning subdomains..."):
             sf_bin = get_subfinder()
-            res = subprocess.run(
-                [sf_bin, "-silent", "-d", target],
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            st.code(res.stdout or res.stderr or "No subdomains found.")
+            try:
+                res = subprocess.run(
+                    [sf_bin, "-silent", "-d", target, "-timeout", "10", "-max-time", "1", "-nc"],
+                    capture_output=True,
+                    text=True,
+                    timeout=75,
+                )
+                st.code(res.stdout or res.stderr or "No subdomains found.")
+            except subprocess.TimeoutExpired as e:
+                partial = e.stdout.decode("utf-8", errors="ignore") if isinstance(e.stdout, bytes) else (e.stdout or "")
+                if partial.strip():
+                    st.warning("Scan reached time limit — showing subdomains found so far:")
+                    st.code(partial)
+                else:
+                    st.warning("Scan timed out before finding subdomains. Try a smaller domain.")
+
 
 # 3. WHOIS Lookup
 st.subheader("Get Information of Web")
