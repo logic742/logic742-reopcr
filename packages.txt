@@ -1,3 +1,4 @@
 whois
 nmap
 libimage-exiftool-perl
+subfinder
