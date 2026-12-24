@@ -3,3 +3,4 @@ wafw00f
 sherlock-project
 pillow
 requests
+subfinder
