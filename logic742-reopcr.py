@@ -290,6 +290,7 @@ if st.button("Run", key="btn_6"):
             st.error(f"Invalid IP: {raw_ip}")
         else:
             if not shutil.which("ping"):
+
 st.caption("ping not found in environment; using TCP fallback (ports 80/443/53).")
 with st.spinner("Scanning /24 subnet and resolving PTR records..."):
 found = cmd_6(raw_ip)
