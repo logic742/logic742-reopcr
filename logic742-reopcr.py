@@ -27,17 +27,20 @@ st.set_page_config(
 
 # 2. Google Analytics 4 Tracking
 # 2. Google Analytics 4 Tracking
+# 2. Google Analytics 4 Tracking
 GA_ID = "G-P8Q74D92Z1"
+GA_URL = "https://googletagmanager.com" + GA_ID
 
 ga_code = f"""
-<script async src="https://googletagmanager.com{GA_ID}"></script>
+<script async src="{GA_URL}"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){{dataLayer.push(arguments);}}
   gtag('js', new Date());
   gtag('config', '{GA_ID}', {{
-    'page_location': 'https://streamlit.app',
-    'page_title': 'Recon OSINT Tools'
+    'page_location': 'https://osint-website.streamlit.app',
+    'page_title': 'Recon OSINT Tools',
+    'cookie_flags': 'SameSite=None;Secure'
   }});
 </script>
 """
