@@ -297,5 +297,5 @@ if st.button("Run", key="btn_6"):
             if found:
                 lines = [f"{ip:<16} {hostname}" for ip, hostname in found]
                 st.code("\n".join(lines))
-        else:
-            st.info("No responding hosts found.")
+           else:
+                st.info("No responding hosts found.")
