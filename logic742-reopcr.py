@@ -14,24 +14,18 @@ import zipfile
 
 import requests
 import streamlit as st
-import streamlit as st
-import streamlit.components.v1 as components
-
-# 1. Paste the Google Analytics code at the top of your website's Python file:
-import requests
-import streamlit as st
 import streamlit.components.v1 as components
 
 ICON_PATH = Path(__file__).resolve().parent / "icon.png"
 
-# 1. st.set_page_config MUST come first before components.html
+# 1. st.set_page_config MUST run before any other Streamlit command
 st.set_page_config(
     page_title="Recon OSINT Tools",
     page_icon=str(ICON_PATH) if ICON_PATH.exists() else "🕵️",
     layout="centered",
 )
 
-# 2. Google Analytics 4 (with fixed URL)
+# 2. Google Analytics 4 Tracking
 GA_ID = "G-P8Q74D92Z1"
 
 ga_code = f"""
@@ -156,16 +150,16 @@ TIMEOUT = (4, 8)
 
 def build_sites(username: str) -> dict[str, str]:
     return {
-        "TikTok": f"https://www.tiktok.com/@{username}",
-        "GitHub": f"https://github.com/{username}",
-        "Reddit": f"https://www.reddit.com/user/{username}/about.json",
-        "YouTube": f"https://www.youtube.com/@{username}",
-        "Pinterest": f"https://www.pinterest.com/{username}/",
-        "Vimeo": f"https://vimeo.com/{username}",
-        "GitLab": f"https://gitlab.com/{username}",
-        "Telegram": f"https://t.me/{username}",
-        "Twitch": f"https://www.twitch.tv/{username}",
-        "SoundCloud": f"https://soundcloud.com/{username}",
+        "TikTok": f"https://tiktok.com@{username}",
+        "GitHub": f"https://github.com{username}",
+        "Reddit": f"https://reddit.com{username}/about.json",
+        "YouTube": f"https://youtube.com@{username}",
+        "Pinterest": f"https://pinterest.com{username}/",
+        "Vimeo": f"https://vimeo.com{username}",
+        "GitLab": f"https://gitlab.com{username}",
+        "Telegram": f"https://t.me{username}",
+        "Twitch": f"https://twitch.tv{username}",
+        "SoundCloud": f"https://soundcloud.com{username}",
     }
 
 
@@ -215,48 +209,6 @@ if st.button("Run", key="btn_5"):
                 futures = [pool.submit(check_site, site, url, username) for site, url in sites.items()]
                 lines = [fut.result() for fut in as_completed(futures)]
             st.code("\n".join(lines))
-
-
-# 6. Fast Subnet Ping + Reverse DNS
-def _resolve_hostname(ip_str: str) -> str:
-    try:
-        host, _, _ = socket.gethostbyaddr(ip_str)
-        return host
-    except (socket.herror, socket.gaierror, OSError):
-        return "-"
-
-
-def _ping_and_resolve(ip_str: str, is_windows: bool) -> tuple[str, str] | None:
-    cmd = (
-        ["ping", "-n", "1", "-w", "500", ip_str]
-        if is_windows
-        else ["ping", "-c", "1", "-W", "1", ip_str]
-    )
-    result = subprocess.run(
-        cmd,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    if result.returncode != 0:
-        return None
-    return ip_str, _resolve_hostname(ip_str)
-
-
-def cmd_6(raw_ip: str, max_workers: int = 64) -> list[tuple[str, str]]:
-    network = ipaddress.ip_network(f"{raw_ip.strip()}/24", strict=False)
-    is_windows = platform.system().lower() == "windows"
-    hosts = [str(ip) for ip in network.hosts()]
-    found: list[tuple[str, str]] = []
-
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futures = [pool.submit(_ping_and_resolve, ip, is_windows) for ip in hosts]
-        for future in as_completed(futures):
-            entry = future.result()
-            if entry:
-                found.append(entry)
-
-    found.sort(key=lambda item: ipaddress.ip_address(item[0]))
-    return found
 
 
 # 6. Fast Subnet Ping + Reverse DNS
@@ -338,12 +290,12 @@ if st.button("Run", key="btn_6"):
             st.error(f"Invalid IP: {raw_ip}")
         else:
             if not shutil.which("ping"):
-                st.caption("`ping` not found in environment; using TCP fallback (ports 80/443/53).")
-            with st.spinner("Scanning /24 subnet and resolving PTR records..."):
-                found = cmd_6(raw_ip)
-            if found:
-                lines = [f"{ip:<16} {hostname}" for ip, hostname in found]
-                st.code("\n".join(lines))
-            else:
-                st.info("No responding hosts found.")
-                
+يُرجى استخدام الرمز البرمجي بحذر.
+st.caption("ping not found in environment; using TCP fallback (ports 80/443/53).")
+with st.spinner("Scanning /24 subnet and resolving PTR records..."):
+found = cmd_6(raw_ip)
+if found:
+lines = [f"{ip:<16} {hostname}" for ip, hostname in found]
+st.code("\n".join(lines))
+else:
+st.info("No responding hosts found.")
