@@ -236,6 +236,71 @@ def cmd_6(raw_ip: str, max_workers: int = 64) -> list[tuple[str, str]]:
     return found
 
 
+# 6. Fast Subnet Ping + Reverse DNS
+def _resolve_hostname(ip_str: str) -> str:
+    try:
+        socket.setdefaulttimeout(1.5)
+        host, _, _ = socket.gethostbyaddr(ip_str)
+        return host
+    except (socket.herror, socket.gaierror, OSError):
+        return "-"
+
+
+def _tcp_probe(ip_str: str, timeout: float = 0.6) -> bool:
+    for port in (80, 443, 53):
+        try:
+            with socket.create_connection((ip_str, port), timeout=timeout):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _ping_and_resolve(ip_str: str, ping_bin: str | None, is_windows: bool) -> tuple[str, str] | None:
+    reachable = False
+
+    if ping_bin:
+        cmd = (
+            [ping_bin, "-n", "1", "-w", "500", ip_str]
+            if is_windows
+            else [ping_bin, "-c", "1", "-W", "1", ip_str]
+        )
+        try:
+            result = subprocess.run(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+            )
+            reachable = result.returncode == 0
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            reachable = False
+    else:
+        reachable = _tcp_probe(ip_str)
+
+    if not reachable:
+        return None
+    return ip_str, _resolve_hostname(ip_str)
+
+
+def cmd_6(raw_ip: str, max_workers: int = 64) -> list[tuple[str, str]]:
+    network = ipaddress.ip_network(f"{raw_ip.strip()}/24", strict=False)
+    is_windows = platform.system().lower() == "windows"
+    ping_bin = shutil.which("ping")
+    hosts = [str(ip) for ip in network.hosts()]
+    found: list[tuple[str, str]] = []
+
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futures = [pool.submit(_ping_and_resolve, ip, ping_bin, is_windows) for ip in hosts]
+        for future in as_completed(futures):
+            entry = future.result()
+            if entry:
+                found.append(entry)
+
+    found.sort(key=lambda item: ipaddress.ip_address(item[0]))
+    return found
+
+
 st.subheader("Subnet Ping & Reverse DNS")
 ip_input_6 = st.text_input("Enter IP (scans /24):", placeholder="example: 192.168.0.1", key="input_6")
 
@@ -249,6 +314,8 @@ if st.button("Run", key="btn_6"):
         except ValueError:
             st.error(f"Invalid IP: {raw_ip}")
         else:
+            if not shutil.which("ping"):
+                st.caption("`ping` not found in environment; using TCP fallback (ports 80/443/53).")
             with st.spinner("Scanning /24 subnet and resolving PTR records..."):
                 found = cmd_6(raw_ip)
             if found:
@@ -256,3 +323,4 @@ if st.button("Run", key="btn_6"):
                 st.code("\n".join(lines))
             else:
                 st.info("No responding hosts found.")
+                
