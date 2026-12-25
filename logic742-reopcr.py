@@ -14,6 +14,23 @@ import zipfile
 
 import requests
 import streamlit as st
+import streamlit as st
+import streamlit.components.v1 as components
+
+# 1. Paste the Google Analytics code at the top of your website's Python file:
+GA_ID = "G-P8Q74D92Z1"
+
+ga_code = f"""
+<script async src="https://googletagmanager.com{GA_ID}"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){{dataLayer.push(arguments);}}
+  gtag('js', new Date());
+  gtag('config', '{GA_ID}');
+</script>
+"""
+
+components.html(ga_code, height=0, width=0)
 
 ICON_PATH = Path(__file__).resolve().parent / "icon.png"
 
