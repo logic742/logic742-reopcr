@@ -27,7 +27,7 @@ st.set_page_config(
 
 # 2. Google Analytics 4 Tracking
 # 2. Google Analytics 4 Tracking
-GA_ID = " G-P8Q74D92Z1"
+GA_ID = "G-P8Q74D92Z1"
 
 ga_code = f"""
 <script async src="https://googletagmanager.com{GA_ID}"></script>
