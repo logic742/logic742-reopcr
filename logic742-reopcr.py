@@ -18,6 +18,20 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 # 1. Paste the Google Analytics code at the top of your website's Python file:
+import requests
+import streamlit as st
+import streamlit.components.v1 as components
+
+ICON_PATH = Path(__file__).resolve().parent / "icon.png"
+
+# 1. st.set_page_config MUST come first before components.html
+st.set_page_config(
+    page_title="Recon OSINT Tools",
+    page_icon=str(ICON_PATH) if ICON_PATH.exists() else "🕵️",
+    layout="centered",
+)
+
+# 2. Google Analytics 4 (with fixed URL)
 GA_ID = "G-P8Q74D92Z1"
 
 ga_code = f"""
@@ -31,14 +45,6 @@ ga_code = f"""
 """
 
 components.html(ga_code, height=0, width=0)
-
-ICON_PATH = Path(__file__).resolve().parent / "icon.png"
-
-st.set_page_config(
-    page_title="Recon OSINT Tools",
-    page_icon=str(ICON_PATH) if ICON_PATH.exists() else "🕵️",
-    layout="centered",
-)
 
 if os.path.exists("photo.jpg"):
     st.image("photo.jpg", caption="Welcome To This Web")
