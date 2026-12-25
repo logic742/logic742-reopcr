@@ -1,20 +1,18 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import ipaddress
 import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import socket
 import stat
 import subprocess
-import sys
 import tempfile
 import time
 import zipfile
+
 import requests
-import streamlit as st
-import re
-import shutil
-import ipaddress
-import platform
-import socket
-import subprocess
-from pathlib import Path
 import streamlit as st
 
 ICON_PATH = Path(__file__).resolve().parent / "icon.png"
@@ -30,6 +28,7 @@ if os.path.exists("photo.jpg"):
 
 st.title("Recon Tools")
 
+
 @st.cache_resource
 def get_subfinder():
     bin_path = "/tmp/subfinder"
@@ -39,6 +38,8 @@ def get_subfinder():
         os.chmod(bin_path, os.stat(bin_path).st_mode | stat.S_IEXEC)
     return bin_path
 
+
+# 1. Firewall Detection
 st.write("Show Firewall")
 cmd_1 = st.text_input("Write command there : ", placeholder="example: web.com", key="input_1")
 
@@ -61,8 +62,9 @@ if st.button("Run", key="btn_1"):
             st.error("wafw00f binary not found in venv or PATH.")
         except subprocess.TimeoutExpired:
             st.error("wafw00f timed out after 30s.")
-            
 
+
+# 2. Subdomain Enumeration
 st.subheader("Get Subdomains From Web")
 cmd_2 = st.text_input("Enter domain:", placeholder="example: website.com", key="input_2")
 if st.button("Run", key="btn_2"):
@@ -86,6 +88,7 @@ if st.button("Run", key="btn_2"):
                 else:
                     st.warning("Scan timed out before finding subdomains. Try a smaller domain.")
 
+
 # 3. WHOIS Lookup
 st.subheader("Get Information of Web")
 cmd_3 = st.text_input("Enter domain:", placeholder="example: website.com", key="input_3")
@@ -100,6 +103,7 @@ if st.button("Run", key="btn_3"):
                 timeout=20,
             )
             st.code(res.stdout or res.stderr)
+
 
 # 4. EXIF Metadata Viewer
 st.subheader("Show EXIF Information From Picture")
@@ -121,9 +125,11 @@ if cmd_4 is not None:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
 
+
 # 5. Username Checker
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
 TIMEOUT = (4, 8)
+
 
 def build_sites(username: str) -> dict[str, str]:
     return {
@@ -138,6 +144,7 @@ def build_sites(username: str) -> dict[str, str]:
         "Twitch": f"https://www.twitch.tv/{username}",
         "SoundCloud": f"https://soundcloud.com/{username}",
     }
+
 
 def check_site(site: str, url: str, username: str) -> str:
     last_exc = None
@@ -170,6 +177,7 @@ def check_site(site: str, url: str, username: str) -> str:
 
     return f"[By-Logic742] {site}: {username} Error ({type(last_exc).__name__})"
 
+
 st.subheader("Sherlock Information for Usernames")
 cmd_5 = st.text_input("Enter username:", placeholder="example: username", key="input_5")
 
@@ -183,5 +191,68 @@ if st.button("Run", key="btn_5"):
             with ThreadPoolExecutor(max_workers=6) as pool:
                 futures = [pool.submit(check_site, site, url, username) for site, url in sites.items()]
                 lines = [fut.result() for fut in as_completed(futures)]
-            st.code("\n".join(lines)
-            
+            st.code("\n".join(lines))
+
+
+# 6. Fast Subnet Ping + Reverse DNS
+def _resolve_hostname(ip_str: str) -> str:
+    try:
+        host, _, _ = socket.gethostbyaddr(ip_str)
+        return host
+    except (socket.herror, socket.gaierror, OSError):
+        return "-"
+
+
+def _ping_and_resolve(ip_str: str, is_windows: bool) -> tuple[str, str] | None:
+    cmd = (
+        ["ping", "-n", "1", "-w", "500", ip_str]
+        if is_windows
+        else ["ping", "-c", "1", "-W", "1", ip_str]
+    )
+    result = subprocess.run(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if result.returncode != 0:
+        return None
+    return ip_str, _resolve_hostname(ip_str)
+
+
+def cmd_6(raw_ip: str, max_workers: int = 64) -> list[tuple[str, str]]:
+    network = ipaddress.ip_network(f"{raw_ip.strip()}/24", strict=False)
+    is_windows = platform.system().lower() == "windows"
+    hosts = [str(ip) for ip in network.hosts()]
+    found: list[tuple[str, str]] = []
+
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futures = [pool.submit(_ping_and_resolve, ip, is_windows) for ip in hosts]
+        for future in as_completed(futures):
+            entry = future.result()
+            if entry:
+                found.append(entry)
+
+    found.sort(key=lambda item: ipaddress.ip_address(item[0]))
+    return found
+
+
+st.subheader("Subnet Ping & Reverse DNS")
+ip_input_6 = st.text_input("Enter IP (scans /24):", placeholder="example: 192.168.0.1", key="input_6")
+
+if st.button("Run", key="btn_6"):
+    raw_ip = ip_input_6.strip()
+    if not raw_ip:
+        st.warning("Enter an IP address first.")
+    else:
+        try:
+            ipaddress.ip_address(raw_ip)
+        except ValueError:
+            st.error(f"Invalid IP: {raw_ip}")
+        else:
+            with st.spinner("Scanning /24 subnet and resolving PTR records..."):
+                found = cmd_6(raw_ip)
+            if found:
+                lines = [f"{ip:<16} {hostname}" for ip, hostname in found]
+                st.code("\n".join(lines))
+            else:
+                st.info("No responding hosts found.")
