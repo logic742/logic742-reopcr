@@ -26,6 +26,7 @@ st.set_page_config(
 )
 
 # 2. Google Analytics 4 Tracking
+# 2. Google Analytics 4 Tracking
 GA_ID = "G-P8Q74D92Z1"
 
 ga_code = f"""
@@ -34,7 +35,10 @@ ga_code = f"""
   window.dataLayer = window.dataLayer || [];
   function gtag(){{dataLayer.push(arguments);}}
   gtag('js', new Date());
-  gtag('config', '{GA_ID}');
+  gtag('config', '{GA_ID}', {{
+    'page_location': 'https://streamlit.app',
+    'page_title': 'Recon OSINT Tools'
+  }});
 </script>
 """
 
